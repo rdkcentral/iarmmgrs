@@ -29,7 +29,9 @@
 
 #include "dsMgrInternal.h"
 #include "iarmutilslogger.h"
-#include "dsserverregisterlog.h"
+#ifndef DEVICESETTINGS_PLUGIN_ENABLED
+#include "dsserverregisterlog.h" /* legacy devicesettings header, not provided in plugin mode */
+#endif
 #ifdef __cplusplus 
 extern "C" {
 #endif

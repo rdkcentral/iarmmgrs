@@ -27,6 +27,75 @@
 **/
 
 
+#ifdef DEVICESETTINGS_PLUGIN_ENABLED
+
+/* The DeviceSettings plugin owns the DS HAL: dsmgr only keeps its service and heartbeat alive. The legacy
+ * implementation below is not compiled in this configuration, it needs the legacy devicesettings headers (dsRpc.h,
+ * dsAudioConfig.h, dsVideoPortConfig.h ...) that the SmartInterface devicesettings only provides empty. */
+#include <stdio.h>
+#include <glib.h>
+
+#include "libIARM.h"
+#include "libIBusDaemon.h"
+#include "dsMgrInternal.h"
+#include "libIBus.h"
+#include "iarmutilslogger.h"
+#include "dsMgr.h"
+
+GMainLoop *dsMgr_Gloop = NULL;
+IARM_Bus_Daemon_SysMode_t isEAS = IARM_BUS_SYS_MODE_NORMAL; // Declared in dsMgrInternal.h
+
+static gboolean heartbeatMsg(gpointer data)
+{
+    INT_INFO("I-ARM BUS DS Mgr: HeartBeat ping.\r\n");
+    return TRUE;
+}
+
+IARM_Result_t DSMgr_Start()
+{
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    INT_INFO("Entering [%s] - [%s] - disabling io redirect buf \r\n", __FUNCTION__, IARM_BUS_DSMGR_NAME);
+    INT_INFO("%s: DeviceSettings plugin owns the DS HAL, skipping legacy hardware control\r\n", __FUNCTION__);
+
+    dsMgr_Gloop = g_main_loop_new(NULL, FALSE);
+    if (dsMgr_Gloop == NULL) {
+        return IARM_RESULT_IPCCORE_FAIL;
+    }
+    g_timeout_add_seconds(300, heartbeatMsg, dsMgr_Gloop);
+    return IARM_RESULT_SUCCESS;
+}
+
+IARM_Result_t DSMgr_Loop()
+{
+    if (dsMgr_Gloop) {
+        g_main_loop_run(dsMgr_Gloop);
+        g_main_loop_unref(dsMgr_Gloop);
+    }
+    return IARM_RESULT_SUCCESS;
+}
+
+IARM_Result_t DSMgr_Stop()
+{
+    IARM_Result_t iarmStatus = IARM_RESULT_SUCCESS;
+    if (dsMgr_Gloop) {
+        g_main_loop_quit(dsMgr_Gloop);
+    }
+    TELEMETRY_UNINIT();
+    iarmStatus = IARM_Bus_Disconnect();
+    if (IARM_RESULT_SUCCESS != iarmStatus) {
+        INT_ERROR("DSMgr_Stop: Failed to disconnect IARM Bus\r\n");
+        return iarmStatus;
+    }
+    iarmStatus = IARM_Bus_Term();
+    if (IARM_RESULT_SUCCESS != iarmStatus) {
+        INT_ERROR("DSMgr_Stop: Failed to terminate IARM Bus\r\n");
+        return iarmStatus;
+    }
+    return IARM_RESULT_SUCCESS;
+}
+
+#else /* !DEVICESETTINGS_PLUGIN_ENABLED: legacy dsmgr */
+
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -1609,6 +1678,8 @@ static gboolean dumpEdidOnChecksumDiff(gpointer data) {
     INT_INFO("No change in EDID checksum or EDID length is invalid\r\n");
     return false;
 }
+
+#endif /* DEVICESETTINGS_PLUGIN_ENABLED */
 
 /** @} */
 /** @} */
