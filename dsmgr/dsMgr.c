@@ -27,6 +27,57 @@
 **/
 
 
+#ifdef DEVICESETTINGS_PLUGIN_ENABLED
+
+/* The DeviceSettings plugin owns the DS HAL: dsmgr is only a placeholder that keeps its service alive, without
+ * IARM or telemetry usage. The legacy implementation below is not compiled in this configuration, it needs the
+ * legacy devicesettings headers (dsRpc.h, dsAudioConfig.h, dsVideoPortConfig.h ...) that the SmartInterface
+ * devicesettings only provides empty. */
+#include <stdio.h>
+#include <glib.h>
+
+#include "libIARM.h"
+#include "libIBusDaemon.h"
+#include "dsMgrInternal.h"
+#include "iarmutilslogger.h"
+#include "dsMgr.h"
+
+GMainLoop *dsMgr_Gloop = NULL;
+IARM_Bus_Daemon_SysMode_t isEAS = IARM_BUS_SYS_MODE_NORMAL; // Declared in dsMgrInternal.h
+
+IARM_Result_t DSMgr_Start()
+{
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    INT_INFO("Entering [%s] - [%s] - disabling io redirect buf \r\n", __FUNCTION__, IARM_BUS_DSMGR_NAME);
+    INT_INFO("%s: DeviceSettings plugin owns the DS HAL, skipping legacy hardware control\r\n", __FUNCTION__);
+
+    dsMgr_Gloop = g_main_loop_new(NULL, FALSE);
+    if (dsMgr_Gloop == NULL) {
+        return IARM_RESULT_IPCCORE_FAIL;
+    }
+    return IARM_RESULT_SUCCESS;
+}
+
+IARM_Result_t DSMgr_Loop()
+{
+    if (dsMgr_Gloop) {
+        g_main_loop_run(dsMgr_Gloop);
+        g_main_loop_unref(dsMgr_Gloop);
+        dsMgr_Gloop = NULL;
+    }
+    return IARM_RESULT_SUCCESS;
+}
+
+IARM_Result_t DSMgr_Stop()
+{
+    if (dsMgr_Gloop) {
+        g_main_loop_quit(dsMgr_Gloop);
+    }
+    return IARM_RESULT_SUCCESS;
+}
+
+#else /* !DEVICESETTINGS_PLUGIN_ENABLED: legacy dsmgr */
+
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -1609,6 +1660,8 @@ static gboolean dumpEdidOnChecksumDiff(gpointer data) {
     INT_INFO("No change in EDID checksum or EDID length is invalid\r\n");
     return false;
 }
+
+#endif /* DEVICESETTINGS_PLUGIN_ENABLED */
 
 /** @} */
 /** @} */
