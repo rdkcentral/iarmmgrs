@@ -27,6 +27,8 @@
 **/
 
 
+#ifndef DEVICESETTINGS_PLUGIN_ENABLED /* legacy dsmgr only, see dsMgr.c */
+
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -970,4 +972,5 @@ void dsMgrDeinitPwrControllerEvt(void)
     pthread_mutex_destroy(&tdsPwrEventMutexLock);
 }
 
+#endif /* DEVICESETTINGS_PLUGIN_ENABLED */
 
