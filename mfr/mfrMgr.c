@@ -149,20 +149,40 @@ static IARM_Result_t getSerializedData_(void *arg)
     IARM_Bus_MFRLib_GetSerializedData_Param_t *param = (IARM_Bus_MFRLib_GetSerializedData_Param_t *)arg;
     mfrError_t err = mfrERR_NONE;
     mfrSerializedData_t data = {0};
-    errno_t safec_rc = -1;
+    errno_t safec_rc = EOK;
+    if (param == NULL)
+    {
+        return IARM_RESULT_INVALID_PARAM;
+    }
     if (PROFILE_INVALID == profileType){
         profileType = searchRdkProfile();
     }
+    LOG("getSerializedData_: requested type=%d, profile=%d",
+        param->type, profileType);
     if((param->type == mfrSERIALIZED_TYPE_PROVISIONED_MODELNAME) &&
           (PROFILE_STB == profileType)){
-        LOG(" Querying for sky model name ");
+        LOG("getSerializedData_: querying SKYMODELNAME for provisioned model name");
         err = mfrGetSerializedData((mfrSerializedType_t)(mfrSERIALIZED_TYPE_SKYMODELNAME), &(data));
     } else {
-         err = mfrGetSerializedData((mfrSerializedType_t)(param->type), &(data));
+        LOG("getSerializedData_: querying requested type=%d", param->type);
+        err = mfrGetSerializedData((mfrSerializedType_t)(param->type), &(data));
     }
+    LOG("getSerializedData_: HAL returned err=%d, bufLen=%zu", err, data.bufLen);
     if(mfrERR_NONE == err)
     {
-	safec_rc = memcpy_s(param->buffer, sizeof(param->buffer), data.buf, data.bufLen);
+        if (data.bufLen > sizeof(param->buffer) ||
+            (data.bufLen > 0 && data.buf == NULL))
+        {
+                if (data.freeBuf)
+                {
+                    data.freeBuf(data.buf);
+                }
+                return IARM_RESULT_INVALID_PARAM;
+        }
+        if (data.bufLen > 0)
+        {
+            safec_rc = memcpy_s(param->buffer, sizeof(param->buffer), data.buf, data.bufLen);
+        }
     	if(safec_rc != EOK)
         {
                 ERR_CHK(safec_rc);
