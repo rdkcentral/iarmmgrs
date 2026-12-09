@@ -17,6 +17,8 @@
  * limitations under the License.
 */
 
+#ifndef DEVICESETTINGS_PLUGIN_ENABLED /* legacy dsmgr only, see dsMgr.c */
+
 #include <iostream>
 #include <thread>
 #include <chrono>
@@ -24,6 +26,7 @@
 #include <unistd.h>
 #include <glib.h>
 #include "dsMgrInternal.h"
+#include "iarmutilslogger.h"
 #include "mfrTypes.h"
 #include "mfrMgr.h"
 #include "dsMgrProductTraitsHandler.h"
@@ -562,3 +565,5 @@ PowerController_PowerState_t ux_controller_stb::getPreferredPostRebootPowerState
 
 
 }
+
+#endif /* DEVICESETTINGS_PLUGIN_ENABLED */

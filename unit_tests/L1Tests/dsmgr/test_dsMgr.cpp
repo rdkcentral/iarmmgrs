@@ -232,6 +232,34 @@ void __wrap_g_main_loop_unref(GMainLoop *loop)
  * --------------------------------------------------------------------- */
 #include "dsMgr.c"
 
+/* _EventHandler only queues the event for the worker thread, which is never
+ * started in the unit tests.  Queue the event and then drain the queue on the
+ * calling thread so that tests observe the processed result synchronously. */
+static void dispatchEventSync(const char *owner, IARM_EventId_t eventId, void *data, size_t len)
+{
+    _EventHandler(owner, eventId, data, len);
+
+    while (true) {
+        pthread_mutex_lock(&evtQMutex);
+        DSMgrEventItem_t *item = evtQHead;
+        if (item) {
+            evtQHead = item->next;
+            if (NULL == evtQHead) {
+                evtQTail = NULL;
+            }
+            evtQCount--;
+        }
+        pthread_mutex_unlock(&evtQMutex);
+
+        if (NULL == item) {
+            break;
+        }
+        _ProcessEvent(item->owner, item->eventId, item->data, item->len);
+        freeEventItem(item);
+    }
+}
+#define _EventHandler dispatchEventSync
+
 
 using ::testing::_;
 using ::testing::Invoke;
@@ -711,17 +739,31 @@ TEST_F(DsMgrTest, EventHandler_HdcpAuthenticated_BroadcastsHdcpEnabledEvent)
 
 TEST_F(DsMgrTest, EventHandler_HdcpAuthFail_BroadcastsHdcpDisabledEvent)
 {
+    IARM_Bus_SYSMgr_EventData_t captured;
+    memset(&captured, 0xff, sizeof(captured));
+
     EXPECT_CALL(iarmMock, IARM_Bus_BroadcastEvent(
         StrEq(IARM_BUS_SYSMGR_NAME),
         static_cast<IARM_EventId_t>(IARM_BUS_SYSMGR_EVENT_SYSTEMSTATE),
-        _, _))
-        .WillOnce(Return(IARM_RESULT_SUCCESS));
+        _, sizeof(captured)))
+        .WillOnce([&](const char *, IARM_EventId_t, void *data, size_t) {
+            captured = *static_cast<IARM_Bus_SYSMgr_EventData_t *>(data);
+            return IARM_RESULT_SUCCESS;
+        });
 
     IARM_Bus_DSMgr_EventData_t ev = {};
     ev.data.hdmi_hdcp.hdcpStatus = dsHDCP_STATUS_AUTHENTICATIONFAILURE;
     _EventHandler(IARM_BUS_DSMGR_NAME,
                   IARM_BUS_DSMGR_EVENT_HDCP_STATUS,
                   &ev, sizeof(ev));
+
+    EXPECT_EQ(IARM_BUS_SYSMGR_SYSSTATE_HDCP_ENABLED, captured.data.systemStates.stateId);
+    EXPECT_EQ(0, captured.data.systemStates.state);
+    captured.data.systemStates.stateId = static_cast<IARM_Bus_SYSMgr_SystemState_t>(0);
+    captured.data.systemStates.state = 0;
+    captured.data.systemStates.error = 0;
+    IARM_Bus_SYSMgr_EventData_t zero = {};
+    EXPECT_EQ(0, memcmp(&zero, &captured, sizeof(captured)));
 }
 
 TEST_F(DsMgrTest, EventHandler_HdcpAuthenticated_SetsBHDCPAuthenticatedTrue)
