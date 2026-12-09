@@ -27,6 +27,8 @@
 **/
 
 
+#ifndef DEVICESETTINGS_PLUGIN_ENABLED /* legacy dsmgr only, see dsMgr.c */
+
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -662,6 +664,9 @@ static IARM_Result_t _SetStandbyVideoState(void *arg)
 	return IARM_RESULT_INVALID_PARAM;
     }
     dsMgrStandbyVideoStateParam_t *param = (dsMgrStandbyVideoStateParam_t *)arg;
+    if (memchr(param->port, '\0', sizeof(param->port)) == NULL) {
+        return IARM_RESULT_INVALID_PARAM;
+    }
     
     param->result = 0;
 
@@ -725,6 +730,9 @@ static IARM_Result_t _GetStandbyVideoState(void *arg)
 	return IARM_RESULT_INVALID_PARAM;
     }
     dsMgrStandbyVideoStateParam_t *param = (dsMgrStandbyVideoStateParam_t *)arg;
+    if (memchr(param->port, '\0', sizeof(param->port)) == NULL) {
+        return IARM_RESULT_INVALID_PARAM;
+    }
 
     try
     {
@@ -964,4 +972,5 @@ void dsMgrDeinitPwrControllerEvt(void)
     pthread_mutex_destroy(&tdsPwrEventMutexLock);
 }
 
+#endif /* DEVICESETTINGS_PLUGIN_ENABLED */
 
